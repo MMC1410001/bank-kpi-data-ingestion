@@ -1,0 +1,236 @@
+========================================================================
+DATABASE SETUP - INSTRUCTIONS
+========================================================================
+
+Project      : ACMEBANK Incentive KPI Dashboard
+Prepared by  : Acmetech Technologies
+Script       : kpi_dashboard_schema_setup.sql
+Target       : SQL Server 2022 - any environment (test, UAT, production)
+Date         : 28-Jul-2026  (last verified on the dev server 07-Aug-2026)
+
+NOTE ON THE DATABASE NAME
+The script has no USE statement and uses two-part names (dbo.object), so it
+creates its objects in whichever database is selected in SSMS at the time.
+Select the target database before executing; nothing in the file needs editing
+per environment.
+
+
+------------------------------------------------------------------------
+WHAT THIS SCRIPT DOES
+------------------------------------------------------------------------
+
+It creates the database objects the KPI dashboard needs. Per your
+instruction no new schema is created - everything goes into the existing
+"dbo" schema, alongside your EmployeeMaster table, and is identified by
+the "iprocesskpidashboard_" name prefix:
+
+  1. dbo.iprocesskpidashboard_dailykpi                (table)
+     One row per employee per day.
+
+  2. dbo.vw_iprocesskpidashboard_employee_latest_kpi  (view)
+     Latest KPI row per employee.
+
+  3. dbo.iprocesskpidashboard_ingestion_run_log       (table)
+     Audit - one row per file processed.
+
+  4. dbo.iprocesskpidashboard_ingestion_rejects       (table)
+     Audit - any source rows that were rejected.
+
+  5. fk_iprocesskpidashboard_dailykpi_employee        (foreign key)
+     Links our KPI table to your dbo.EmployeeMaster table. Created only
+     if ECode has a single-column PK/UNIQUE key - see TROUBLESHOOTING.
+
+
+------------------------------------------------------------------------
+WHAT THIS SCRIPT DOES *NOT* DO
+------------------------------------------------------------------------
+
+  - It does NOT create, alter, or write to dbo.EmployeeMaster.
+    That table is yours. The script only REFERENCES it - the foreign key
+    points at it, and the view joins to it to read the employee name.
+    There is no CREATE TABLE, ALTER TABLE, INSERT, UPDATE or DELETE
+    against it anywhere in the script.
+
+  - It does NOT create any login, user or role, and grants no
+    permissions. Security remains entirely under your control.
+
+  - It does NOT drop anything.
+
+  - It contains no data.
+
+
+------------------------------------------------------------------------
+PREREQUISITES
+------------------------------------------------------------------------
+
+  1. SSMS (SQL Server Management Studio) with access to the server.
+
+  2. An account that can create objects in the target database.
+
+  3. dbo.EmployeeMaster already exists in that database, with:
+        ECode         NVARCHAR(30)   PRIMARY KEY
+        EmployeeName  NVARCHAR(200)
+
+     Note: additional columns in EmployeeMaster are fine. The script
+     reads only ECode and EmployeeName, and ignores everything else.
+
+
+------------------------------------------------------------------------
+STEPS
+------------------------------------------------------------------------
+
+STEP 1 - Open the script
+------------------------
+Launch SSMS and connect to the test SQL Server instance.
+Then: File -> Open -> File...  and select kpi_dashboard_schema_setup.sql
+
+
+STEP 2 - Select the target database          ** IMPORTANT **
+---------------------------------------------------------
+In the database dropdown on the SSMS toolbar (top-left, usually showing
+"master"), change it to the target database for this environment.
+
+This is the easiest step to miss. SSMS defaults to "master", and running
+the script there would create the objects in the wrong database.
+
+Alternative: add these two lines at the very top of the script instead -
+
+     USE <database_name>;
+     GO
+
+
+STEP 3 - Execute
+----------------
+Press F5, or click Execute on the toolbar.
+The script completes in a few seconds.
+
+
+STEP 4 - Review the Messages tab
+--------------------------------
+Open the "Messages" tab. A successful run looks like this:
+
+     === STEP 0: pre-flight checks (read-only) ===
+       [OK]   master table dbo.EmployeeMaster found.
+       --- master columns as they actually exist on this server ---
+       [OK]   ECode has a single-column PK/UNIQUE key - the foreign key
+              CAN be created.
+       [OK]   ECode is unique in the current data - a join on ECode
+              returns one row per employee.
+       [OK]   name columns present: EmployeeName, FatherName, LastName.
+     === STEP 1: no schema created (objects go in dbo, per client) ===
+     === STEP 2: table iprocesskpidashboard_dailykpi ===
+       created table dbo.iprocesskpidashboard_dailykpi
+       created index ix_iprocesskpidashboard_dailykpi_ecode_date
+     === STEP 3: ingestion audit tables ===
+       created table dbo.iprocesskpidashboard_ingestion_run_log
+       created table dbo.iprocesskpidashboard_ingestion_rejects
+       created index ix_rejects_run
+     === STEP 4: foreign key to client employee master ===
+       created foreign key -> dbo.EmployeeMaster (ECode)
+     === STEP 5: view vw_iprocesskpidashboard_employee_latest_kpi ===
+       created/updated view dbo.vw_iprocesskpidashboard_employee_latest_kpi
+     === STEP 6: verification ===
+       [OK] view is queryable. Current row count: 0
+
+     === SETUP COMPLETE ===
+
+The "Results" tab lists every object that was created.
+
+Note: "Current row count: 0" is expected. The tables are empty until the
+first daily data load runs.
+
+
+STEP 5 - Confirm in Object Explorer
+-----------------------------------
+Refresh the database -> Tables (and Views). You should see your
+existing table alongside the four new objects:
+
+     Tables
+       dbo.EmployeeMaster                                 <- yours, unchanged
+       dbo.iprocesskpidashboard_dailykpi                  <- new
+       dbo.iprocesskpidashboard_ingestion_run_log         <- new
+       dbo.iprocesskpidashboard_ingestion_rejects         <- new
+     Views
+       dbo.vw_iprocesskpidashboard_employee_latest_kpi    <- new
+
+
+------------------------------------------------------------------------
+TROUBLESHOOTING
+------------------------------------------------------------------------
+
+ERROR: "BLOCKER: master table dbo.EmployeeMaster was NOT found"
+---------------------------------------------------------------
+The script stops immediately and creates NOTHING. Two likely causes:
+
+  1. The wrong database is selected - repeat Step 2.
+
+  2. EmployeeMaster is not in the "dbo" schema. Check with this
+     read-only query:
+
+         USE <database_name>;
+
+         SELECT s.name AS schema_name, t.name AS table_name
+         FROM sys.tables t
+         JOIN sys.schemas s ON s.schema_id = t.schema_id
+         WHERE t.name = 'EmployeeMaster';
+
+     If schema_name is not "dbo", please send us that value and we will
+     supply an updated script.
+
+
+ERROR: "BLOCKER: EmployeeMaster.ECode has no single-column PRIMARY
+        KEY/UNIQUE key"
+------------------------------------------------------------------
+SQL Server requires a PRIMARY KEY or UNIQUE constraint on the referenced
+column before a foreign key can be created. Please confirm the key on
+ECode with your DBA.
+
+
+ANY OTHER ERROR
+---------------
+Please send us the full text of the Messages tab and we will advise.
+
+
+------------------------------------------------------------------------
+SAFE TO RE-RUN
+------------------------------------------------------------------------
+
+Every object is guarded by an existence check. Running the script a
+second time reports "already exists - skipped" and changes nothing.
+There is no need to clean up after a failed or partial attempt.
+
+
+------------------------------------------------------------------------
+POINTS TO CONFIRM
+------------------------------------------------------------------------
+
+  1. Schema of EmployeeMaster
+     We have assumed "dbo" (i.e. <database>.dbo.EmployeeMaster).
+     Please confirm, or tell us the correct schema name.
+
+  2. Our objects inside the same database
+     We create them in a separate "incentive_kpi" schema within your
+     same database. This is required for the foreign key: SQL
+     Server does not support foreign keys across databases, so our KPI
+     table must sit in the same database as EmployeeMaster in order to
+     enforce the relationship to it. Please confirm this is acceptable.
+
+
+------------------------------------------------------------------------
+NEXT STEPS AFTER THIS SCRIPT
+------------------------------------------------------------------------
+
+  1. Database permissions
+     Two application logins are needed - one read-only for the dashboard
+     API, and one read/write for the daily data load. Acmetech will supply
+     the exact permission list; creating the logins remains with your DBA.
+
+  2. Daily data file
+     Confirm the delivery mechanism and the folder path that the data
+     load process should read from.
+
+
+========================================================================
+Prepared by Acmetech Technologies.
+For any queries on this script, please contact the project team.
+========================================================================

@@ -1,0 +1,13 @@
+# acmebank-kpi-ingestion — DB-server batch pipeline dependencies.
+# No web framework here (that lives in acmebank-kpi-backend).
+
+pyodbc==5.3.0
+openpyxl==3.1.5        # current upstream release; no open advisories
+python-dotenv==1.2.2   # SECURITY 2026-07-27: 1.0.1 had PYSEC-2026-2270
+
+# Re-check with:  pip-audit -r requirements.txt
+
+# Build-only (optional): PyInstaller, if packaging a frozen .exe instead of
+# running from source. Not needed for the source-Python + SQL Agent proxy
+# deployment (the chosen path). Uncomment to build dist/acmebank_ingest.exe.
+# pyinstaller==6.11.1

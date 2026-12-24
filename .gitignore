@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Local env (secrets / per-machine config)
+.env
+
+# Real incentive data files and run logs — local only, never committed
+data_files/
+logs/
+# Exception: ONE sample file, so a new environment can be smoke-tested with a
+# single `git pull`. Exactly one is tracked on purpose — the pipeline picks the
+# newest .xlsx dated today from the incoming folder, so a second committed file
+# would make which one gets ingested depend on file timestamps.
+#
+# Contains real employee names and incentive figures, so it stays here only
+# while this repo is PRIVATE. See samples/README.txt.
+#
+# Ignore the CONTENTS, not the directory: an ignored directory is never
+# descended into, so a negation for a file inside it would never be reached.
+samples/*
+!samples/incentive_kpi_20-06-2026.xlsx
+!samples/README.txt
+
+# PyInstaller build artifacts (the frozen .exe is an optional fallback; when
+# built, it is deployed to the DB server, not committed)
+build/
+dist/
+*.spec
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Project context — kept local for now (decide on committing later)
+CLAUDE.md
